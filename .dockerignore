@@ -1,0 +1,103 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+!README.md
+docs/
+examples/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+.virtualenv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Testing
+tests/
+.pytest_cache/
+.coverage
+coverage.xml
+*.cover
+.hypothesis/
+
+# Development tools
+.pre-commit-config.yaml
+Makefile
+*.toml
+!pyproject.toml
+.github/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Data and runtime
+data/
+logs/
+temp/
+*.log
+*.db
+*.sqlite
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# CI/CD
+.gitlab-ci.yml
+.travis.yml
+azure-pipelines.yml
+
+# Build artifacts
+*.whl
+*.tar.gz
+
+# Swarm and AI tools
+.claude/
+.claude-flow/
+.swarm/
+
+# Coverage
+.coveragerc
+pytest.ini
+
+# Other
+.editorconfig
+LICENSE
+CONTRIBUTING.md

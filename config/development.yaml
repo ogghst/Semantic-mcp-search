@@ -1,0 +1,73 @@
+# Semantic Search MCP Server - Development Configuration
+# Development-friendly defaults for local development
+
+# Application Settings
+debug: true
+log_level: DEBUG
+
+# MCP Server Settings
+mcp_server:
+  host: localhost
+  port: 8000
+  transport: stdio
+  timeout: 30
+  max_connections: 10
+
+# Vector Store Settings
+vectorstore:
+  type: memory  # Use in-memory vector store for development
+  path: ./data/vectorstore
+  collection_name: semantic_search_dev
+  distance_metric: cosine
+  persist_directory: null
+
+# Embeddings Settings
+embeddings:
+  provider: local  # Use local embeddings for development
+  model: all-MiniLM-L6-v2
+  batch_size: 32
+  dimension: 384
+  api_key: null
+  base_url: null
+  timeout: 60
+
+# Indexing Settings
+indexing:
+  chunk_size: 500
+  chunk_overlap: 100
+  max_file_size: 5242880  # 5MB
+  supported_extensions: [".py", ".js", ".ts", ".md", ".txt", ".json", ".yaml", ".yml"]
+  recursive: true
+  follow_symlinks: false
+  skip_hidden: true
+
+# Performance Settings
+performance:
+  worker_count: 2
+  batch_size: 20
+  cache_size: 500
+  max_concurrent_requests: 5
+  request_timeout: 30
+  enable_caching: true
+  search_limit: 5
+  search_threshold: 0.5
+
+# Paths Settings
+paths:
+  codebase_path: ./codebase
+  ignore_patterns:
+    - "**/node_modules/**"
+    - "**/.git/**"
+    - "**/venv/**"
+    - "**/env/**"
+    - "**/__pycache__/**"
+    - "**/.pytest_cache/**"
+    - "**/dist/**"
+    - "**/build/**"
+    - "**/.DS_Store"
+    - "**/Thumbs.db"
+    - "**/coverage/**"
+    - "**/.coverage"
+    - "**/mypy_cache/**"
+  temp_dir: ./temp
+  logs_dir: ./logs

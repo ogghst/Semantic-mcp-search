@@ -1,0 +1,101 @@
+# Ruff configuration for Semantic MCP Search
+
+target-version = "py311"
+line-length = 100
+
+[lint]
+# Enable recommended rule sets
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # Pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "C4",     # flake8-comprehensions
+    "UP",     # pyupgrade
+    "ARG",    # flake8-unused-arguments
+    "SIM",    # flake8-simplify
+    "TCH",    # flake8-type-checking
+    "RUF",    # Ruff-specific rules
+    "PTH",    # flake8-use-pathlib
+    "PERF",   # Perflint
+    "LOG",    # flake8-logging
+    "G",      # flake8-logging-format
+    "ASYNC",  # flake8-async
+    "S",      # flake8-bandit (security)
+]
+
+# Ignore specific rules
+ignore = [
+    "E501",    # Line too long (handled by formatter)
+    "ARG001",  # Unused function argument (common in callbacks)
+    "ARG002",  # Unused method argument
+    "SIM108",  # Use ternary operator (can reduce readability)
+    "PTH123",  # Path.open() should be used (prefer builtin open)
+]
+
+# Allow autofix for all enabled rules
+fixable = ["ALL"]
+unfixable = []
+
+# Exclude directories
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".pytype",
+    ".ruff_cache",
+    ".svn",
+    ".venv",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+    "docs",
+    "tests/fixtures",
+]
+
+[lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101",    # Allow assert in tests
+    "ARG",     # Allow unused arguments in test fixtures
+    "PLR2004", # Allow magic values in tests
+]
+
+[lint.isort]
+known-first-party = ["semantic_mcp_search"]
+force-sort-within-sections = true
+split-on-trailing-comma = false
+
+[format]
+# Use double quotes
+quote-style = "double"
+
+# Indent with spaces
+indent-style = "space"
+
+# Skip trailing whitespace for markdown files
+skip-magic-trailing-comma = false
+
+# Line ending style
+line-ending = "auto"
+
+[lint.pydocstyle]
+# Use Google-style docstrings
+convention = "google"
+
+[lint.flake8-type-checking]
+# Enable runtime type checking only for non-annotated imports
+strict = true
+
+[lint.flake8-bandit]
+# Allow certain assert statements
+check-typed-exception = true

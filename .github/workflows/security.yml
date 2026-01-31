@@ -1,0 +1,314 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Run security scans daily at 00:00 UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  # Dependency vulnerability scanning
+  dependency-audit:
+    name: Dependency Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit safety bandit[toml]
+
+      - name: Run pip-audit
+        continue-on-error: true
+        run: |
+          pip-audit --desc --format json --output pip-audit-report.json || true
+          pip-audit --desc
+
+      - name: Run safety check
+        continue-on-error: true
+        run: |
+          safety check --json --output safety-report.json || true
+          safety check
+
+      - name: Upload security reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-reports
+          path: |
+            pip-audit-report.json
+            safety-report.json
+          retention-days: 30
+
+  # Code security linting
+  security-lint:
+    name: Security Linting
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit[toml]
+          # Install project dependencies
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f requirements-test.txt ]; then pip install -r requirements-test.txt; fi
+
+      - name: Run Bandit security linter
+        continue-on-error: true
+        run: |
+          bandit -r src/ -f json -o bandit-report.json || true
+          bandit -r src/ -f screen
+
+      - name: Run Bandit with config
+        continue-on-error: true
+        run: |
+          if [ -f .bandit ]; then
+            bandit -r src/ -c .bandit -f json -o bandit-configured-report.json || true
+          fi
+
+      - name: Upload Bandit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-security-reports
+          path: |
+            bandit-report.json
+            bandit-configured-report.json
+          retention-days: 30
+
+  # Secret detection
+  secret-scan:
+    name: Secret Detection Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Fetch all history for comprehensive scan
+
+      - name: TruffleHog Secret Scanning
+        continue-on-error: true
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: ${{ github.event.repository.default_branch }}
+          head: HEAD
+          extra_args: --only-verified --json
+
+      - name: Scan for secrets in Python files
+        run: |
+          pip install detect-secrets
+          detect-secrets scan > secrets-report.json || true
+          cat secrets-report.json || true
+
+      - name: Upload secret scan reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secret-scan-reports
+          path: secrets-report.json
+          retention-days: 30
+
+  # Security tests
+  security-tests:
+    name: Security Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install -r requirements-test.txt
+
+      - name: Run security tests
+        run: |
+          pytest tests/integration/test_security.py -v \
+            --cov=src/semantic_search/security \
+            --cov-report=xml \
+            --cov-report=term \
+            --junitxml=security-test-results.xml
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-test-results
+          path: |
+            security-test-results.xml
+            .coverage
+          retention-days: 30
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        if: always()
+        with:
+          file: ./coverage.xml
+          flags: security
+          name: security-coverage
+
+  # .env validation
+  env-validation:
+    name: Environment Configuration Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install project
+        run: |
+          pip install -e .
+
+      - name: Validate .env.example has no real secrets
+        run: |
+          python -c "
+          from semantic_search.security import SecretsScanner
+          scanner = SecretsScanner()
+          is_safe, findings = scanner.validate_env_file('.env.example')
+          if not is_safe:
+              print('WARNING: .env.example may contain real secrets!')
+              for finding in findings:
+                  print(f'  - {finding}')
+              exit(1)
+          else:
+              print('✓ .env.example is safe (contains only placeholders)')
+          "
+
+      - name: Check .env is not accidentally committed
+        run: |
+          if [ -f .env ]; then
+            echo "ERROR: .env file should not be committed!"
+            echo "Please remove .env from the repository."
+            exit 1
+          fi
+          echo "✓ No .env file committed"
+
+  # Security summary
+  security-summary:
+    name: Security Summary
+    runs-on: ubuntu-latest
+    needs: [dependency-audit, security-lint, secret-scan, security-tests, env-validation]
+    if: always()
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: security-reports
+
+      - name: Generate security summary
+        run: |
+          echo "# Security Scan Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Date:** $(date -u)" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Scan Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Dependency scan status
+          echo "### Dependency Audit" >> $GITHUB_STEP_SUMMARY
+          echo "- Status: ${{ needs.dependency-audit.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Security lint status
+          echo "### Security Linting" >> $GITHUB_STEP_SUMMARY
+          echo "- Status: ${{ needs.security-lint.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Secret scan status
+          echo "### Secret Detection" >> $GITHUB_STEP_SUMMARY
+          echo "- Status: ${{ needs.secret-scan.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Security tests status
+          echo "### Security Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Status: ${{ needs.security-tests.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Env validation status
+          echo "### Environment Validation" >> $GITHUB_STEP_SUMMARY
+          echo "- Status: ${{ needs.env-validation.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Overall status
+          echo "## Overall Status" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ needs.dependency-audit.result }}" == "success" ] && \
+             [ "${{ needs.security-lint.result }}" == "success" ] && \
+             [ "${{ needs.secret-scan.result }}" == "success" ] && \
+             [ "${{ needs.security-tests.result }}" == "success" ] && \
+             [ "${{ needs.env-validation.result }}" == "success" ]; then
+            echo "✅ All security checks passed" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "⚠️ Some security checks failed or were skipped" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Fail on critical issues
+        if: |
+          needs.security-tests.result == 'failure' ||
+          needs.env-validation.result == 'failure'
+        run: |
+          echo "Critical security checks failed!"
+          exit 1
+
+  # Dependency update (dependabot integration)
+  dependabot-notify:
+    name: Notify Dependabot
+    runs-on: ubuntu-latest
+    needs: [dependency-audit]
+    if: github.event_name == 'schedule' && needs.dependency-audit.result == 'failure'
+
+    steps:
+      - name: Create security issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: '🔒 Security vulnerabilities detected in dependencies',
+              body: 'Automated dependency audit has detected potential security vulnerabilities. Please review the security scan artifacts and update dependencies as needed.',
+              labels: ['security', 'dependencies']
+            })

@@ -1,0 +1,107 @@
+version: '3.8'
+
+services:
+  semantic-search:
+    image: semantic-search:${VERSION:-v0.1.0}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-v0.1.0}
+        PACKAGE_NAME: semantic-code-search
+    container_name: semantic-search-mcp
+    hostname: semantic-search
+
+    # Environment variables from .env file
+    env_file:
+      - .env
+
+    # Override specific environment variables
+    environment:
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8000
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - VECTORSTORE_PATH=/app/data/vectorstore
+      - PATHS_CODEBASE_PATH=/app/codebase
+      - PATHS_LOGS_DIR=/app/logs
+      - PATHS_TEMP_DIR=/app/temp
+
+    # Port mapping
+    ports:
+      - "${MCP_PORT:-8000}:8000"
+
+    # Volume mounts
+    volumes:
+      # Persist vector store data
+      - vectorstore-data:/app/data/vectorstore
+
+      # Optional: Mount local codebase for indexing
+      # - ./codebase:/app/codebase:ro
+
+      # Optional: Mount logs directory
+      - logs-data:/app/logs
+
+      # Optional: Mount temp directory
+      - temp-data:/app/temp
+
+      # Optional: Mount custom config
+      # - ./config/semantic_search.toml:/app/config/semantic_search.toml:ro
+
+    # Restart policy
+    restart: unless-stopped
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+    # Network
+    networks:
+      - semantic-network
+
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Named volumes
+volumes:
+  vectorstore-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./data/vectorstore
+
+  logs-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./logs
+
+  temp-data:
+    driver: local
+
+# Network configuration
+networks:
+  semantic-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

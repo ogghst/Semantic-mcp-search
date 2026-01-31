@@ -1,0 +1,416 @@
+openapi: 3.0.3
+info:
+  title: Semantic Codebase Search MCP Server
+  description: |
+    A Model Context Protocol (MCP) server for semantic code search using vector embeddings and tree-sitter parsing.
+
+    This server provides intelligent code search capabilities that understand natural language queries and return relevant code snippets ranked by semantic similarity.
+
+    **Key Features:**
+    - Semantic search using vector embeddings
+    - Multi-language support (Python, JavaScript, TypeScript, etc.)
+    - Tree-sitter AST-based code chunking
+    - Configurable embedding providers (OpenAI, C2LLM, etc.)
+    - Pluggable vector store backends (ChromaDB, FAISS, etc.)
+  version: 0.1.0
+  contact:
+    name: Semantic MCP Search
+    url: https://github.com/yourusername/semantic-mcp-search
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: stdio
+    description: Standard I/O transport (default for MCP)
+
+tags:
+  - name: search
+    description: Semantic search operations
+  - name: indexing
+    description: Codebase indexing operations
+  - name: status
+    description: Status and monitoring
+
+paths:
+  /tools/semantic_search:
+    post:
+      tags:
+        - search
+      summary: Semantic code search
+      description: |
+        Performs semantic search over the indexed codebase to find relevant code snippets using natural language queries.
+
+        The search uses vector embeddings to find semantically similar code, understanding the meaning behind your query rather than just matching keywords.
+
+        **Example Queries:**
+        - "how is authentication handled?"
+        - "functions that validate email addresses"
+        - "database connection logic"
+      operationId: semantic_search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SemanticSearchParams'
+            examples:
+              basic_search:
+                summary: Basic search
+                description: Search without filters
+                value:
+                  query: "authentication middleware"
+              filtered_search:
+                summary: Filtered search
+                description: Search with path and language filters
+                value:
+                  query: "JWT token validation"
+                  filters:
+                    path_filter: "src/auth/*"
+                    language: "python"
+              specific_function:
+                summary: Find specific function
+                description: Search for database connection code
+                value:
+                  query: "database connection setup"
+                  filters:
+                    language: "python"
+      responses:
+        '200':
+          description: Successful search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+              examples:
+                python_results:
+                  summary: Python code results
+                  value:
+                    - filepath: "src/auth/middleware.py"
+                      snippet: "def authenticate(request):\n    token = request.headers.get('Authorization')\n    if token:\n        return verify_jwt(token)"
+                      score: 0.92
+                      line_numbers: [42, 45]
+                    - filepath: "src/auth/jwt.py"
+                      snippet: "def verify_jwt(token: str) -> dict:\n    decoded = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])\n    return decoded"
+                      score: 0.88
+                      line_numbers: [15, 17]
+                javascript_results:
+                  summary: JavaScript code results
+                  value:
+                    - filepath: "src/auth/auth.js"
+                      snippet: "function authenticate(req, res, next) {\n  const token = req.headers.authorization;\n  if (!token) return res.status(401).send('Unauthorized');\n  next();\n}"
+                      score: 0.85
+                      line_numbers: [10, 14]
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Invalid query"
+                message: "Query must be between 1 and 1000 characters"
+                code: "INVALID_QUERY"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Internal server error"
+                message: "Failed to perform search"
+                code: "SEARCH_FAILED"
+
+  /tools/reindex_codebase:
+    post:
+      tags:
+        - indexing
+      summary: Reindex codebase
+      description: |
+        Manually triggers a full re-indexing of the specified path. Useful if automatic detection fails or for forcing updates after significant code changes.
+
+        **Note**: This operation is asynchronous. Check the indexing status resource for progress.
+
+        **Use Cases:**
+        - After bulk code changes
+        - When file watcher misses changes
+        - To force refresh of embeddings
+      operationId: reindex_codebase
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReindexParams'
+            examples:
+              default_path:
+                summary: Reindex current directory
+                description: Reindex the default workspace path
+                value: {}
+              specific_path:
+                summary: Reindex specific path
+                description: Reindex a specific directory
+                value:
+                  path: "/home/user/project/src"
+      responses:
+        '200':
+          description: Indexing started successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexingStatus'
+              examples:
+                indexing_started:
+                  summary: Indexing in progress
+                  value:
+                    status: "indexing"
+                    message: "Indexing started for /home/user/project"
+                    progress_percentage: 0.0
+        '400':
+          description: Invalid path parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Invalid path"
+                message: "Path must be a non-empty string"
+                code: "INVALID_PATH"
+        '404':
+          description: Path not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Path not found"
+                message: "The specified path does not exist"
+                code: "PATH_NOT_FOUND"
+
+  /resources/indexing_status:
+    get:
+      tags:
+        - status
+      summary: Get indexing status
+      description: |
+        Real-time status of the indexing process. Use this endpoint to monitor progress after triggering a reindex operation.
+
+        **Status Values:**
+        - `indexing`: Currently indexing files
+        - `ready`: Indexing complete and ready for search
+        - `error`: Indexing encountered an error
+
+        **Vector Store Health:**
+        - `ok`: Vector store functioning normally
+        - `degraded`: Vector store has issues but is operational
+        - `error`: Vector store has critical errors
+      operationId: get_indexing_status
+      responses:
+        '200':
+          description: Current indexing status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResource'
+              examples:
+                indexing:
+                  summary: Currently indexing
+                  value:
+                    status: "indexing"
+                    progress_percentage: 45.5
+                    current_file: "src/main.py"
+                    vector_store_health: "ok"
+                    indexed_files_count: 150
+                    total_chunks_count: 1250
+                ready:
+                  summary: Ready for search
+                  value:
+                    status: "ready"
+                    progress_percentage: 100.0
+                    current_file: null
+                    vector_store_health: "ok"
+                    indexed_files_count: 300
+                    total_chunks_count: 2500
+                error:
+                  summary: Indexing error
+                  value:
+                    status: "error"
+                    progress_percentage: 23.5
+                    current_file: "src/problematic.py"
+                    vector_store_health: "error"
+                    indexed_files_count: 75
+                    total_chunks_count: 625
+
+components:
+  schemas:
+    SemanticSearchParams:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Natural language search query
+          example: "authentication middleware implementation"
+        filters:
+          type: object
+          description: Optional filters for refining search results
+          properties:
+            path_filter:
+              type: string
+              description: Glob pattern or directory path to restrict search scope
+              example: "src/auth/*"
+            language:
+              type: string
+              description: Programming language filter
+              enum: [python, javascript, typescript, java, go, rust, cpp, c, ruby, php, swift, kotlin, scala]
+              example: "python"
+
+    ReindexParams:
+      type: object
+      properties:
+        path:
+          type: string
+          description: Root path to re-index (defaults to current workspace)
+          default: "."
+          example: "/home/user/project/src"
+
+    SearchResult:
+      type: object
+      required:
+        - filepath
+        - snippet
+        - score
+        - line_numbers
+      properties:
+        filepath:
+          type: string
+          description: Path to the file containing the code
+          example: "src/auth/middleware.py"
+        snippet:
+          type: string
+          description: The relevant code snippet
+          example: "def authenticate(request):\n    token = request.headers.get('Authorization')\n    if token:\n        return verify_jwt(token)"
+        score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Similarity score (0-1, higher is better)
+          example: 0.92
+        line_numbers:
+          type: array
+          items:
+            type: integer
+          minItems: 2
+          maxItems: 2
+          description: Start and end line numbers (inclusive)
+          example: [42, 45]
+
+    IndexingStatus:
+      type: object
+      required:
+        - status
+        - message
+      properties:
+        status:
+          type: string
+          enum: [indexing, ready, error]
+          description: Current status
+        message:
+          type: string
+          description: Human-readable status message
+          example: "Indexing started for /home/user/project"
+        progress_percentage:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Progress percentage (0-100)
+          example: 45.5
+
+    StatusResource:
+      type: object
+      required:
+        - status
+        - progress_percentage
+        - vector_store_health
+        - indexed_files_count
+        - total_chunks_count
+      properties:
+        status:
+          type: string
+          enum: [indexing, ready, error]
+          description: Overall status
+        progress_percentage:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          description: Progress percentage (0-100)
+          example: 45.5
+        current_file:
+          type: string
+          nullable: true
+          description: Currently processing file (if indexing)
+          example: "src/main.py"
+        vector_store_health:
+          type: string
+          enum: [ok, degraded, error]
+          description: Vector store health status
+        indexed_files_count:
+          type: integer
+          minimum: 0
+          description: Total number of indexed files
+          example: 150
+        total_chunks_count:
+          type: integer
+          minimum: 0
+          description: Total number of indexed code chunks
+          example: 1250
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+        - code
+      properties:
+        error:
+          type: string
+          description: Error type
+          example: "Invalid query"
+        message:
+          type: string
+          description: Detailed error message
+          example: "Query must be between 1 and 1000 characters"
+        code:
+          type: string
+          description: Machine-readable error code
+          example: "INVALID_QUERY"
+        details:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Additional error details
+
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for authentication (if configured)
+
+security:
+  - ApiKeyAuth: []
+
+  # Alternatively, allow unauthenticated access for local development
+  - {}

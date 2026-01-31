@@ -1,0 +1,37 @@
+# MANIFEST.in for semantic-code-search
+# Specifies additional files to include in the source distribution
+
+# Include documentation
+include README.md
+include LICENSE
+include CHANGELOG.md
+include ARCHITECTURE.md
+include PRD.md
+
+# Include configuration files
+recursive-include config *.yaml *.yml *.json *.toml
+
+# Include package data (if any)
+# recursive-include src/semantic_search/data *.json *.yaml
+
+# Exclude development and test files
+exclude .gitignore
+exclude .pre-commit-config.yaml
+exclude .env.example
+exclude pytest.ini
+exclude .ruff.toml
+exclude .coveragerc
+recursive-exclude .github *
+recursive-exclude .claude *
+recursive-exclude .claude-flow *
+recursive-exclude .swarm *
+recursive-exclude tests *
+recursive-exclude __pycache__ *
+recursive-exclude *.pyc
+recursive-exclude *.pyo
+recursive-exclude .pytest_cache *
+recursive-exclude .ruff_cache *
+recursive-exclude *.egg-info *
+recursive-exclude .mypy_cache *
+recursive-exclude build *
+recursive-exclude dist *

@@ -1,0 +1,137 @@
+# Coverage Configuration for Semantic MCP Search
+# https://coverage.readthedocs.io/en/latest/config.html
+
+[run]
+# Source code to measure coverage for
+source = src
+
+# Branch coverage strategy
+branch = True
+
+# Specify packages to cover
+# Omit test code from coverage calculations
+omit =
+    tests/*
+    */tests/*
+    */__pycache__/*
+    */site-packages/*
+    */dist-packages/*
+    setup.py
+    */migrations/*
+
+# Plugins to enable
+plugins =
+    pytest_cov
+
+# Partial coverage (allows lines to be marked as partial)
+partial = True
+
+# Dynamic analysis (execute code to determine coverage)
+dynamic_analysis = True
+
+# Data file location
+# Relative to .coveragerc file
+data_file = .coverage
+
+# Parallel mode (for pytest-xdist)
+parallel = True
+
+# Disable coverage warnings (optional)
+# disable_warnings =
+
+[report]
+# Report precision
+precision = 2
+
+# Exclude lines from coverage
+exclude_lines =
+    # Standard exclusions
+    pragma: no cover
+    def __repr__
+    def __str__
+    raise AssertionError
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    if TYPE_CHECKING:
+    if 0:
+    if False:
+    @abstractmethod
+
+    # Development/debugging exclusions
+    class .*\bProtocol\):
+    @(abc\.)?abstractmethod
+
+    # Test infrastructure
+    @pytest
+    @pytest.fixture
+    @pytest.mark
+    def test_
+
+    # Debug code
+    pdb.set_trace
+    breakpoint()
+    import pdb
+
+# Ignore errors during reporting (not recommended)
+ignore_errors = False
+
+# Include omitted files in report (not recommended)
+include omit =
+
+# Show missing lines
+show_missing = True
+
+# Skip empty files
+skip_empty = True
+
+# Sort report by
+# Options: Name, Cover, Missing, Skip
+sort = Cover
+
+[html]
+# HTML report output directory
+directory = htmlcov
+
+# Page title
+title = Semantic MCP Search - Coverage Report
+
+# Extra CSS file (optional)
+# extra_css =
+
+# Show context of source code
+show_contexts = True
+
+[xml]
+# XML coverage output file (for CI/CD integration)
+output = coverage.xml
+
+[json]
+# JSON coverage output file
+output = coverage.json
+
+# Pretty print JSON
+pretty_print = True
+
+[paths]
+# Aliases for source paths (useful for combining coverage from different locations)
+# Maps path patterns to canonical names
+source =
+    src/
+    */site-packages/semantic_search/
+
+# Combine coverage from these paths
+[combine]
+# Files to combine (glob patterns)
+# Defaults to .coverage.*
+
+# Keep original data files after combining
+keep = False
+
+[json_report]
+# Additional JSON report settings (if using coverage-json plugin)
+# output_file = coverage.json
+# show_missing = True
+
+[graphviz]
+# Graph visualization settings (if using)
+# output = .images/coverage_graph.dot

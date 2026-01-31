@@ -1,0 +1,269 @@
+# Prometheus Alerting Rules for Semantic Search MCP Server
+#
+# Usage:
+# 1. Add this to your Prometheus configuration:
+#    rule_files:
+#      - 'path/to/prometheus-alerts.yaml'
+#
+# 2. Reload Prometheus or restart
+#
+# 3. View alerts in Prometheus UI: http://localhost:9090/alerts
+
+groups:
+  - name: semantic_search_alerts
+    interval: 30s
+    rules:
+      # High error rate alert
+      - alert: HighErrorRate
+        expr: |
+          rate(errors_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "High error rate detected in semantic search"
+          description: "Error rate is {{ $value }} errors/sec for the last 5 minutes"
+          runbook_url: "https://github.com/your-org/runbooks/wiki/high-error-rate"
+
+      # Critical error rate alert
+      - alert: CriticalErrorRate
+        expr: |
+          rate(errors_total[2m]) > 1.0
+        for: 2m
+        labels:
+          severity: critical
+          service: semantic-search
+        annotations:
+          summary: "Critical error rate in semantic search"
+          description: "Error rate is {{ $value }} errors/sec for the last 2 minutes"
+
+      # High latency alert
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(0.95, rate(request_duration_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "High request latency detected"
+          description: "P95 request latency is {{ $value | humanizeDuration }} for the last 5 minutes"
+
+      # Critical latency alert
+      - alert: CriticalRequestLatency
+        expr: |
+          histogram_quantile(0.95, rate(request_duration_seconds_bucket[2m])) > 5
+        for: 2m
+        labels:
+          severity: critical
+          service: semantic-search
+        annotations:
+          summary: "Critical request latency"
+          description: "P95 request latency is {{ $value | humanizeDuration }} for the last 2 minutes"
+
+      # Service unavailable alert
+      - alert: ServiceUnhealthy
+        expr: |
+          service_ready == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: semantic-search
+        annotations:
+          summary: "Semantic search service is not ready"
+          description: "Service has been unhealthy for 2 minutes"
+
+      # Indexing failure alert
+      - alert: IndexingFailures
+        expr: |
+          rate(errors_total{component="indexer"}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "High indexing failure rate"
+          description: "Indexing error rate is {{ $value }} errors/sec for the last 5 minutes"
+
+      # Search failure alert
+      - alert: SearchFailures
+        expr: |
+          rate(errors_total{component="search"}[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "High search failure rate"
+          description: "Search error rate is {{ $value }} errors/sec for the last 5 minutes"
+
+      # Memory usage alert
+      - alert: HighMemoryUsage
+        expr: |
+          cache_size_mb{cache_type="embeddings"} > 1000
+        for: 10m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "High memory usage detected"
+          description: "Embedding cache is using {{ $value }} MB of memory"
+
+      # Critical memory usage alert
+      - alert: CriticalMemoryUsage
+        expr: |
+          cache_size_mb{cache_type="embeddings"} > 2000
+        for: 5m
+        labels:
+          severity: critical
+          service: semantic-search
+        annotations:
+          summary: "Critical memory usage"
+          description: "Embedding cache is using {{ $value }} MB of memory"
+
+      # Queue size alert
+      - alert: LargeQueueSize
+        expr: |
+          queue_size > 1000
+        for: 10m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "Large processing queue detected"
+          description: "Queue {{ $labels.queue_name }} has {{ $value }} items pending"
+
+      # Vector store growth rate alert
+      - alert: RapidVectorGrowth
+        expr: |
+          rate(vectors_stored[1h]) > 1000
+        for: 30m
+        labels:
+          severity: info
+          service: semantic-search
+        annotations:
+          summary: "Rapid vector store growth"
+          description: "Vectors are being added at {{ $value }} vectors/sec"
+
+      # Low request rate (might indicate service issues)
+      - alert: LowRequestRate
+        expr: |
+          rate(requests_total[10m]) < 0.01
+        for: 15m
+        labels:
+          severity: info
+          service: semantic-search
+        annotations:
+          summary: "Unusually low request rate"
+          description: "Request rate is only {{ $value }} requests/sec"
+
+      # Embedding generation latency
+      - alert: HighEmbeddingLatency
+        expr: |
+          histogram_quantile(0.95, rate(embedding_duration_seconds_bucket[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "High embedding generation latency"
+          description: "P95 embedding latency is {{ $value | humanizeDuration }} for {{ $labels.model }}"
+
+      # Database connectivity (if applicable)
+      - alert: DatabaseUnhealthy
+        expr: |
+          up{job="semantic-search"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: semantic-search
+        annotations:
+          summary: "Database health check failing"
+          description: "Database has been unhealthy for 2 minutes"
+
+  - name: semantic_search_predictions
+    interval: 1m
+    rules:
+      # Predict high memory usage (using linear regression)
+      - alert: PredictedMemoryExhaustion
+        expr: |
+          predict_linear(cache_size_mb{cache_type="embeddings"}[1h], 3600) > 2000
+        for: 5m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "Predicted memory exhaustion in 1 hour"
+          description: "At current rate, memory will reach 2GB in 1 hour"
+
+      # Predict disk space exhaustion
+      - alert: PredictedDiskExhaustion
+        expr: |
+          predict_linear(node_filesystem_avail{mountpoint="/data"}[4h], 3600) < 0
+        for: 10m
+        labels:
+          severity: warning
+          service: semantic-search
+        annotations:
+          summary: "Predicted disk space exhaustion"
+          description: "At current rate, disk space will be exhausted in 4 hours"
+
+  - name: semantic_search_aggregations
+    interval: 1m
+    rules:
+      # Aggregate error rate by component
+      - record: component_error_rate
+        expr: |
+          sum(rate(errors_total[5m])) by (component)
+
+      # Aggregate request rate by endpoint
+      - record: endpoint_request_rate
+        expr: |
+          sum(rate(requests_total[5m])) by (endpoint, method)
+
+      # Aggregate P95 latency by endpoint
+      - record: endpoint_p95_latency
+        expr: |
+          histogram_quantile(0.95, sum(rate(request_duration_seconds_bucket[5m])) by (endpoint, method, le))
+
+      # Average indexing duration by operation
+      - record: indexing_avg_duration
+        expr: |
+          sum(rate(indexing_duration_seconds_sum[5m])) by (operation)
+          /
+          sum(rate(indexing_duration_seconds_count[5m])) by (operation)
+
+      # Total vectors by language (if tracked)
+      - record: vectors_by_language
+        expr: |
+          sum(vectors_stored) by (language)
+
+  - name: semantic_search_summary
+    interval: 30s
+    rules:
+      # Overall health status
+      - record: service_health_score
+        expr: |
+          (
+            avg(service_ready) * 0.4 +
+            (1 - avg(rate(errors_total[5m]))) * 0.3 +
+            (1 - avg(histogram_quantile(0.95, rate(request_duration_seconds_bucket[5m])) / 5)) * 0.3
+          ) * 100
+
+      # Summary metrics for dashboards
+      - record: total_requests_per_minute
+        expr: |
+          sum(rate(requests_total[1m])) * 60
+
+      - record: total_errors_per_minute
+        expr: |
+          sum(rate(errors_total[1m])) * 60
+
+      - record: total_files_indexed
+        expr: |
+          sum(files_indexed)
+
+      - record: total_vectors_stored
+        expr: |
+          vectors_stored
