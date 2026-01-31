@@ -39,7 +39,7 @@ jobs:
           name: nightly-python-${{ matrix.python-version }}
 
       - name: Upload coverage artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-report-nightly-${{ matrix.python-version }}
           path: htmlcov/
@@ -79,7 +79,7 @@ jobs:
           safety check --full-report --output safety-nightly.txt
 
       - name: Upload security reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: security-reports-nightly
           path: |
@@ -121,7 +121,7 @@ jobs:
           pytest tests/ -m "not slow" --benchmark-only --benchmark-json=benchmark-results.json
 
       - name: Upload benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: benchmark-results-nightly
           path: benchmark-results.json
@@ -172,7 +172,7 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload dependency reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dependency-reports-nightly
           path: |
@@ -208,7 +208,7 @@ jobs:
           mypy src/ --json-report mypy-report || true
 
       - name: Upload quality reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: quality-reports-nightly
           path: |
